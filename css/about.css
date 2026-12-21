@@ -50,11 +50,11 @@
   .me__photo { width: min(100%, 340px); justify-self: start; border-radius: 18px;
     box-shadow: 0 0 0 1.5px rgb(var(--ink) / 0.62), 0 0 0 5px rgb(13 15 15 / 0.92), 0 0 0 6px rgb(var(--ink) / 0.2), 0 14px 36px rgb(0 0 0 / 0.5); }
 }
-/* small phones: a square crop (face and RESQ logo), so the name is not pushed far down */
+/* small phones: the whole photo, harness included, smaller and centred */
 @media (max-width: 480px) {
   .me { row-gap: 28px; }
-  .me__photo { width: 100%; aspect-ratio: 1 / 1; }
-  .me__photo img { object-position: 50% 18%; }
+  .me__photo { width: min(76%, 290px); justify-self: center; }
+  .me__photo img { object-position: 50% 100%; }
 }
 /* narrow phones: the links come down into the page, below the back link */
 @media (max-width: 480px) {
