@@ -380,10 +380,13 @@
       remember(a);
       try { leave(a.href); } catch (e) { console.error(e); G.location.href = a.href; } // never leave a link dead
     });
-    // back/forward cache: the page left earlier comes back as it was left: undo the fade, draw again
+    // back/forward cache: a page left earlier can come back exactly as it was left. Undo the leaving
+    // look as soon as the page is put away (so it is stored clean) and again when it comes back, then draw again.
+    const unleave = () => { const tr = document.querySelector(".wq-trail"); if (tr) tr.remove(); document.documentElement.classList.remove("wq-leaving"); };
+    G.addEventListener("pagehide", (ev) => { if (ev.persisted && leaving) unleave(); });
     G.addEventListener("pageshow", (ev) => {
       if (!ev.persisted || !leaving) return;
-      leaving = false; document.documentElement.classList.remove("wq-leaving");
+      leaving = false; unleave();
       if (!E.capture && !E.reduced && !running) { running = true; lastT = performance.now(); G.requestAnimationFrame(loop); }
     });
     if (mq && mq.addEventListener) mq.addEventListener("change", () => G.location.reload());

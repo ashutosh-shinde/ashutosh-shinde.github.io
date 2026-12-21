@@ -392,7 +392,8 @@ a.project-card:hover { background: rgb(var(--ink) / 0.06); border-color: rgb(var
    empty board, then the next page is opened. If it is slow to arrive, chalk pugmarks walk across the
    board: they start only after a short delay, so a quick page change is just the fade. */
 .wq-leaving body > :not(.wq-trail):not(#board-tex) { opacity: 0 !important; transition: opacity .14s ease; }
-.wq-trail { position: fixed; z-index: 40; left: 50%; bottom: 16vh; display: flex; gap: clamp(14px, 2.6vw, 30px); transform: translateX(-50%); pointer-events: none; }
+.wq-trail { display: none; }
+.wq-leaving .wq-trail { position: fixed; z-index: 40; left: 50%; bottom: 16vh; display: flex; gap: clamp(14px, 2.6vw, 30px); transform: translateX(-50%); pointer-events: none; }
 .wq-trail i {
   display: block; width: clamp(32px, 2vw + 24px, 46px); aspect-ratio: 1; opacity: 0;
   background: rgb(246 244 236 / 0.82);
