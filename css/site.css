@@ -104,11 +104,11 @@ p { margin: 0.7em 0 0; }
 
 /* the intro: hero pieces appear in turn (js/site.js adds the classes).
    html.intro is set by a tiny script in <head>, so nothing flashes before the intro;
-   if the drawing code ever fails, everything still appears after 14 s (wq-failsafe). */
+   if the drawing code ever fails, everything still appears after 6 s (wq-failsafe). */
 @property --reveal { syntax: "<number>"; inherits: true; initial-value: 1; }
-.intro { --reveal: 0; animation: wq-failsafe 0.01s 14s forwards; }
+.intro { --reveal: 0; animation: wq-failsafe 0.01s 6s forwards; }
 @keyframes wq-failsafe { to { --reveal: 1; } }
-.intro .hero__subtitle, .intro .hero__by, .intro .about-card, .intro .scroll-hint { opacity: 0; transform: translateY(8px); transition: opacity .9s ease, transform .9s ease; animation: wq-show 0.01s 14s forwards; }
+.intro .hero__subtitle, .intro .hero__by, .intro .about-card, .intro .scroll-hint { opacity: 0; transform: translateY(8px); transition: opacity .9s ease, transform .9s ease; animation: wq-show 0.01s 6s forwards; }
 @keyframes wq-show { to { opacity: 1; transform: none; } }
 .intro .title-done .hero__subtitle { opacity: 1; transform: none; transition-delay: .1s; }
 .intro .title-done .hero__by { opacity: 1; transform: none; transition-delay: .45s; }
@@ -388,22 +388,34 @@ a.project-card:hover { background: rgb(var(--ink) / 0.06); border-color: rgb(var
 .term__why { color: #b4f7bb; opacity: 0.92; }
 
 /* ---------------------------------------------------------------- 7. states */
-/* leaving for another page: the text fades fast while the drawings are pulled into the link */
-.wq-collapsing main, .wq-collapsing .page__main, .wq-collapsing .back { opacity: 0; transition: opacity .2s ease; }
-/* arriving from another page of the site: a quick flash of chalk light from the spot where the
-   link was clicked, over the page, which is shown at once. html.wq-arrive and --fx / --fy are set
-   by a tiny script in <head>, so the flash starts with the first paint. */
-.wq-arrive body::after {
-  content: ""; position: fixed; z-index: 30; left: var(--fx, 50%); top: var(--fy, 50%); pointer-events: none;
-  width: 240vmax; height: 240vmax; margin: -120vmax 0 0 -120vmax; border-radius: 50%; opacity: 0;
-  background: radial-gradient(closest-side, rgb(255 253 246 / 0.95), rgb(255 253 246 / 0.55) 7%, rgb(246 244 236 / 0.16) 24%, rgb(246 244 236 / 0) 55%);
-  animation: wq-flash .55s cubic-bezier(.2, .75, .3, 1) both;
+/* leaving for another page (engine.js adds html.wq-leaving): the page and its drawings fade to the
+   empty board, then the next page is opened. If it is slow to arrive, chalk pugmarks walk across the
+   board: they start only after a short delay, so a quick page change is just the fade. */
+.wq-leaving body > :not(.wq-trail):not(#board-tex) { opacity: 0 !important; transition: opacity .14s ease; }
+.wq-trail { position: fixed; z-index: 40; left: 50%; bottom: 16vh; display: flex; gap: clamp(14px, 2.6vw, 30px); transform: translateX(-50%); pointer-events: none; }
+.wq-trail i {
+  display: block; width: clamp(32px, 2vw + 24px, 46px); aspect-ratio: 1; opacity: 0;
+  background: rgb(246 244 236 / 0.82);
+  -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path d='M50 50C38 50 32 56 29 64L24 77C21 86 27 92 35 89C40 87 44 91 50 91C56 91 60 87 65 89C73 92 79 86 76 77L71 64C68 56 62 50 50 50Z'/><ellipse cx='22' cy='45' rx='7.5' ry='10' transform='rotate(-24 22 45)'/><ellipse cx='39' cy='29' rx='8' ry='10.5' transform='rotate(-8 39 29)'/><ellipse cx='61' cy='29' rx='8' ry='10.5' transform='rotate(8 61 29)'/><ellipse cx='78' cy='45' rx='7.5' ry='10' transform='rotate(24 78 45)'/></svg>") center / contain no-repeat; mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path d='M50 50C38 50 32 56 29 64L24 77C21 86 27 92 35 89C40 87 44 91 50 91C56 91 60 87 65 89C73 92 79 86 76 77L71 64C68 56 62 50 50 50Z'/><ellipse cx='22' cy='45' rx='7.5' ry='10' transform='rotate(-24 22 45)'/><ellipse cx='39' cy='29' rx='8' ry='10.5' transform='rotate(-8 39 29)'/><ellipse cx='61' cy='29' rx='8' ry='10.5' transform='rotate(8 61 29)'/><ellipse cx='78' cy='45' rx='7.5' ry='10' transform='rotate(24 78 45)'/></svg>") center / contain no-repeat;
+  rotate: 90deg; animation: wq-step 1.5s ease-out infinite;
 }
-@keyframes wq-flash { from { transform: scale(.06); opacity: 1; } 30% { opacity: .9; } to { transform: scale(1); opacity: 0; } }
+.has-chalk .wq-trail i { background: var(--chalk) 0 0 / 96px; }
+.wq-trail i:nth-child(odd) { translate: 0 -11px; rotate: 84deg; }   /* left and right paws */
+.wq-trail i:nth-child(even) { translate: 0 11px; rotate: 96deg; }
+.wq-trail i:nth-child(1) { animation-delay: .3s; }
+.wq-trail i:nth-child(2) { animation-delay: .52s; }
+.wq-trail i:nth-child(3) { animation-delay: .74s; }
+.wq-trail i:nth-child(4) { animation-delay: .96s; }
+.wq-trail i:nth-child(5) { animation-delay: 1.18s; }
+@keyframes wq-step { 0% { opacity: 0; scale: .8; } 12% { opacity: .9; scale: 1; } 55% { opacity: .75; } 100% { opacity: 0; } }
+/* arriving from another page of the site (html.wq-arrive, set by a tiny script in <head> so it starts
+   with the first paint): the page fades in from the board */
+.wq-arrive body { animation: wq-in .3s ease-out both; }
+@keyframes wq-in { from { opacity: 0; } }
 /* reduced motion: everything is shown at once, nothing moves */
 .wq-still .hero__subtitle, .wq-still .hero__by, .wq-still .about-card, .wq-still .scroll-hint { opacity: 1 !important; transform: none !important; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .wq-arrive body::after { display: none; }
+  .wq-trail { display: none; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

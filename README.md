@@ -184,11 +184,12 @@ from three (like a simulation).
   faint. Use `data-calm="0.6"` for a lighter effect. Animals are never faded:
   scenes draw them after the calm zones (the "top" pass) and size and place
   them so they stay clear of the text on any screen shape.
-- **Page changes:** any link with `data-collapse` pulls the drawings into the
-  link in a third of a second (the next page is fetched at the click and
-  opened as the swirl closes), and the next page shows at once under a quick
-  flash from the same spot; its drawings fade in as soon as the board has
-  started. Every page works this way (see "Adding a page"). A page opens at
+- **Page changes:** any link with `data-collapse` fades the page to the empty
+  board in a seventh of a second and opens the next page (fetched at the
+  click). If the next page is slow to arrive, chalk tiger pugmarks walk across
+  the board; the next page fades in, and its drawings follow as soon as the
+  board has started. All of it is plain CSS (`.wq-leaving`, `.wq-trail`,
+  `.wq-arrive` in site.css). Every page works this way (see "Adding a page"). A page opens at
   its top, or at the `#section` the link names; a back link (`data-back`)
   opens it where the visitor left it instead. The small script at the top of
   every page does this. Timing: `collapse` and `navAt` in `CFG`

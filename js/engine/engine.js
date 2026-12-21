@@ -16,13 +16,11 @@
      drawings behind it to a faint trace, so text always stays readable.
      data-calm="0.6" sets the strength (default CFG.calm). Scenes lay out
      around their section's calm elements, except ones marked data-calm-only.
-   PAGE CHANGES — a link with data-collapse pulls everything into the link in
-     a fast swirl of chalk dust that ends in a flare of light (the next page is
-     fetched at the click and opened as the swirl closes, so no time is wasted,
-     and once the drawings are gone only the swirl is drawn, so the browser can
-     give its time to the next page); the next page shows at once with a quick
-     flash from the same spot (see .wq-arrive in site.css), and its drawings
-     fade in as soon as the board starts.
+   PAGE CHANGES — a link with data-collapse fades the page to the empty board
+     and opens the next page; if that takes a moment, chalk pugmarks walk
+     across the board (.wq-trail in site.css), so the visitor sees it is on its
+     way. The next page fades in (.wq-arrive). All of it is plain CSS, run by
+     the browser's compositor, so it stays smooth while pages load.
    REDUCED MOTION — with "reduce motion" switched on in the visitor's system,
      each section shows one still drawing; nothing animates.
 
@@ -52,9 +50,7 @@
     feather: 70,            // px: softness of a calm zone's edge (phones: × 0.6)
     calmPad: 14,            // px: calm zone grows this much around the text
     trans: [0.06, 0.86],    // share of the "next section rising" scroll used by a transition
-    collapse: 0.34,         // s: everything is pulled into the clicked link
-    navAt: 0.85,            // share of the collapse after which the next page is opened (by the time it
-                            // shows, the swirl has gathered into a point of light, so nothing freezes mid-way)
+    leave: 0.14,            // s: the page fades to the board before the next page is opened
   };
 
   const E = { CFG, scenes: [], reduced: false, capture: false, lite: false, ready: false };
@@ -207,8 +203,8 @@
     MO.fresh = false;
   }
   // streaks: trails back to MO.PR (the previous frame, or where the grain was a moment earlier);
-  // reach = longest trail drawn (px), part = share of it shown; keepTrail: MO.PR was set by the caller
-  function drawDust(P, n, a, streaks, size, reach = 60, part = 0.55, sa = 0.12, keepTrail = false) {
+  // reach = longest trail drawn (px), part = share of it shown
+  function drawDust(P, n, a, streaks, size, reach = 60, part = 0.55, sa = 0.12) {
     if (a <= 0.003) return;
     const s = size || (env.mobile ? 1.4 : 1.55);
     if (streaks) {
@@ -218,29 +214,16 @@
     }
     ctx.fillStyle = `rgba(246,244,236,${a})`;
     for (let k = 0; k < n; k++) { const y = P[2 * k + 1]; if (y > -4 && y < H + 4) ctx.fillRect(P[2 * k] - s / 2, y - s / 2, s, s); }
-    if (!keepTrail) MO.PR.set(P.subarray(0, 2 * n));
+    MO.PR.set(P.subarray(0, 2 * n));
   }
 
   /* --------------------------------------------------- page changes
-     Leaving: the drawings (and a little of the whole board) are sucked into
-     the clicked link in a fast swirl, streaking, while light gathers there and
-     flares. The next page is fetched at the click and opened at CFG.navAt,
-     when the swirl has nearly closed: if it takes a while, the light pulses.
-     Arriving: the page is shown at once under a quick flash (CSS) from the same
-     spot; the board starts right after (site.js) and its drawings fade in (CSS).
-     Both are run by the browser's compositor, so they stay smooth while the
-     page is still busy starting up.                                         */
-  let CO = null, glowCv = null;
-  function glowAt(x, y, r, a) { // soft light from one cached sprite
-    if (a <= 0.004 || r <= 0.5) return;
-    if (!glowCv) {
-      glowCv = document.createElement("canvas"); glowCv.width = glowCv.height = 128;
-      const g = glowCv.getContext("2d"), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-      gr.addColorStop(0, "rgba(255,253,246,1)"); gr.addColorStop(0.16, "rgba(255,253,246,0.62)"); gr.addColorStop(0.45, "rgba(255,253,246,0.16)"); gr.addColorStop(1, "rgba(255,253,246,0)");
-      g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
-    }
-    ctx.save(); ctx.globalAlpha = Math.min(1, a); ctx.drawImage(glowCv, x - r, y - r, 2 * r, 2 * r); ctx.restore();
-  }
+     Leaving: the page fades to the empty board (CSS, html.wq-leaving), the
+     drawing stops (so the browser gives all its time to the next page), and the
+     next page is opened. If it is slow to arrive, chalk pugmarks walk across the
+     board (CSS, .wq-trail: they only show after a short delay, so a quick page
+     change is just a fade). Arriving: the page fades in (CSS, .wq-arrive).   */
+  let leaving = false;
   // remember where this page was left (a back link, data-back="#section", returns there; the section is
   // where it lands if the visitor never was on that page) and where the click goes. The small script at
   // the top of every page reads both and opens the page in the right place.
@@ -251,45 +234,20 @@
       G.sessionStorage.setItem("wq-nav", JSON.stringify({ t: Date.now(), to: pageKey(a.pathname), back: a.hasAttribute("data-back") ? a.getAttribute("data-back") || "#" : null }));
     } catch (e) { /* storage blocked: links open pages the usual way */ }
   }
-  function collapseStart(href, cx, cy) {
-    if (CO) return;
-    if (E.reduced || (!running && !E.capture) || !env) { G.location.href = href; return; }
-    try { fetch(href, { credentials: "same-origin" }).catch(() => {}); } catch (e) { /* only a head start */ } // the next page loads while this plays
-    morphAlloc();
-    const n = MO.n, P0 = new Float32Array(2 * n), s = visible(st.a);
-    if (s) points(s, P0, n);
-    const r0 = new Float32Array(n), th0 = new Float32Array(n), d = new Float32Array(n);
-    for (let k = 0; k < n; k++) {
-      if (k % 4 === 0 || !s) { P0[2 * k] = R() * W; P0[2 * k + 1] = R() * H; } // a little of the whole board too
-      const dx = P0[2 * k] - cx, dy = P0[2 * k + 1] - cy;
-      r0[k] = Math.hypot(dx, dy); th0[k] = Math.atan2(dy, dx); d[k] = R() * 0.22;
+  function leave(href) {
+    if (leaving) return;
+    if (E.reduced) { G.location.href = href; return; }
+    leaving = true; running = false;
+    try { fetch(href, { credentials: "same-origin" }).catch(() => {}); } catch (e) { /* only a head start */ } // the next page loads while this fades
+    if (!document.querySelector(".wq-trail")) {
+      const tr = document.createElement("div"); tr.className = "wq-trail"; tr.setAttribute("aria-hidden", "true");
+      tr.innerHTML = "<i></i><i></i><i></i><i></i><i></i>"; document.body.appendChild(tr);
     }
-    CO = { t: 0, href, cx, cy, r0, th0, d, n, nav: false };
-    document.documentElement.classList.add("wq-collapsing");
+    document.documentElement.classList.add("wq-leaving");
+    try { G.sessionStorage.setItem("wq-unfold", JSON.stringify({ x: 0.5, y: 0.5, t: Date.now() })); } catch (e) { /* private mode */ }
+    setTimeout(() => { G.location.href = href; }, CFG.leave * 1000);
   }
-  function collapseAt(k, s, out, o) { // where dust grain k is at collapse time s (0..1)
-    const e = Ease.in(clamp((s - CO.d[k]) / 0.78, 0, 1)), rr = CO.r0[k] * Math.pow(1 - e, 1.1);
-    const th = CO.th0[k] + TAU * 0.85 * e * (0.8 + 0.4 * ((k * 0.618) % 1));
-    out[o] = CO.cx + rr * Math.cos(th); out[o + 1] = CO.cy + rr * Math.sin(th);
-  }
-  function collapseDraw(dt) {
-    CO.t += dt;
-    const s = Math.min(1, CO.t / CFG.collapse), P = MO.P, n = CO.n;
-    if (s < 1) { // (once it has all gathered, only the light is drawn: the waiting costs next to nothing)
-      for (let k = 0; k < n; k++) { collapseAt(k, s, P, 2 * k); collapseAt(k, Math.max(0, s - 0.07), MO.PR, 2 * k); } // trail: a moment earlier
-      drawDust(P, n, 0.95 * smooth(0, 0.06, s) * (1 - 0.7 * smooth(0.88, 1, s)), true, null, 1e4, 1, 0.24, true);
-    }
-    // light gathers at the link and flares; it keeps pulsing if the next page is slow to arrive
-    const g = smooth(0.2, 1, s), pulse = s >= 1 ? 1 + 0.1 * Math.sin(CO.t * 14) : 1;
-    glowAt(CO.cx, CO.cy, (14 + 120 * g * g) * pulse, 0.95 * g);
-    glowAt(CO.cx, CO.cy, (5 + 14 * g) * pulse, g);
-    if (s >= CFG.navAt && !CO.nav) {
-      CO.nav = true;
-      try { G.sessionStorage.setItem("wq-unfold", JSON.stringify({ x: CO.cx / W, y: CO.cy / H, t: Date.now() })); } catch (e) { /* private mode */ }
-      G.location.href = CO.href;
-    }
-  }
-  // the flash has played (the script at the top of the page started it): a reload must not play it again
+  // the fade-in has played (the script at the top of the page started it): a reload must not play it again
   function arrived() { try { G.sessionStorage.removeItem("wq-unfold"); } catch (e) { /* storage blocked */ } }
 
   /* ----------------------------------------------------------------- frame */
@@ -303,15 +261,8 @@
     if (!s.seen) { s.seen = true; s.obj.enter && s.obj.enter(); }
     s.t += dt; s.obj.update && s.obj.update(dt, s.t);
   }
-  // dt: scene time step (capped, so a slow frame never makes a scene jump);
-  // real: the real time that passed, so page changes keep their pace on slow screens
-  function render(dt, real = dt) {
-    if (CO && CO.t >= 0.4 * CFG.collapse) { // leaving, and the drawings are gone: only the swirl is drawn,
-      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, fx.width, fx.height); // so the next page opens sooner
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      collapseDraw(real);
-      return;
-    }
+  // dt: scene time step (capped, so a slow frame never makes a scene jump)
+  function render(dt) {
     st = scrollState();
     const A = visible(st.a), B = visible(st.b), q = st.q;
     let aA = B ? 1 - smooth(0, 0.42, q) : 1, aB = B ? smooth(0.58, 1, q) : 0;
@@ -319,16 +270,12 @@
     if (B && q > 0) tick(B, dt);
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, fx.width, fx.height);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    let fade = 1;
-    if (CO) fade = 1 - smooth(0, 0.4, (CO.t + real) / CFG.collapse);
-    aA *= fade; aB *= fade;
     if (A && aA > 0.003) A.obj.draw(ctx, aA, "base");
     if (B && aB > 0.003) B.obj.draw(ctx, aB, "base");
-    if (A && B && q > 0 && q < 1 && !CO) morphDraw(A, B, q, A.t, fade);
-    calmMask(fade);
+    if (A && B && q > 0 && q < 1) morphDraw(A, B, q, A.t, 1);
+    calmMask(1);
     if (A && aA > 0.003) A.obj.draw(ctx, aA, "top");
     if (B && aB > 0.003) B.obj.draw(ctx, aB, "top");
-    if (CO) collapseDraw(real);
   }
   function loop(now) {
     if (!running) return;
@@ -337,7 +284,7 @@
     if (dt < 1 / 64) return; // ~60 fps cap on high-refresh screens
     lastT = now;
     const t0 = performance.now();
-    render(Math.min(dt, 0.05), Math.min(dt, 0.25));
+    render(Math.min(dt, 0.05));
     const ms = performance.now() - t0;
     E.ms = E.ms ? E.ms * 0.95 + ms * 0.05 : ms; // smoothed render time (ms), handy for checks
     adapt(ms);
@@ -407,7 +354,7 @@
     } else {
       const idle = G.requestIdleCallback ? (f) => G.requestIdleCallback(f, { timeout: 150 }) : (f) => setTimeout(f, 200);
       const next = (deadline) => {
-        if (CO) return; // leaving the page: no more background work
+        if (leaving) return; // leaving the page: no more background work
         do { // one piece of work, and more while this idle moment lasts
           const p = unprepared();
           if (p) { if (p.obj.prepare()) p.prepared = true; continue; }
@@ -431,11 +378,14 @@
       if (!a || ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || a.target === "_blank") return;
       ev.preventDefault();
       remember(a);
-      const r = a.getBoundingClientRect();
-      try { collapseStart(a.href, r.left + r.width / 2, r.top + r.height / 2); } catch (e) { console.error(e); G.location.href = a.href; } // never leave a link dead
+      try { leave(a.href); } catch (e) { console.error(e); G.location.href = a.href; } // never leave a link dead
     });
-    // back/forward cache: undo a finished collapse
-    G.addEventListener("pageshow", (ev) => { if (ev.persisted) { CO = null; document.documentElement.classList.remove("wq-collapsing"); lastT = performance.now(); } });
+    // back/forward cache: the page left earlier comes back as it was left: undo the fade, draw again
+    G.addEventListener("pageshow", (ev) => {
+      if (!ev.persisted || !leaving) return;
+      leaving = false; document.documentElement.classList.remove("wq-leaving");
+      if (!E.capture && !E.reduced && !running) { running = true; lastT = performance.now(); G.requestAnimationFrame(loop); }
+    });
     if (mq && mq.addEventListener) mq.addEventListener("change", () => G.location.reload());
     E.ready = true;
     document.documentElement.classList.add("wq-ready");
@@ -456,7 +406,7 @@
   E.step = function (dt = 1 / 30, n = 1) { for (let i = 0; i < n; i++) render(dt); };
   E.state = () => ({ ...st, W, H, dpr, scenes: E.scenes.map((s) => [s.name, +s.t.toFixed(2)]) });
   E.env = () => env;
-  E.collapse = collapseStart;
+  E.leave = leave;
 
   /* ----------------------------------------------------------------- PTS
      Helper for scene.points(): fills a point buffer from several sources,

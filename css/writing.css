@@ -98,6 +98,6 @@ mjx-assistive-mml[display="block"] { width: 100% !important; }
 .strip::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 34px; background: linear-gradient(rgb(13 15 15 / 0), rgb(13 15 15 / 0.94)); }
 .strip canvas { display: block; width: 100%; height: var(--strip-h); }
 .wq-ready .strip { opacity: 1; }
-.wq-collapsing .strip { opacity: 0; transition-duration: .25s; }
+.wq-leaving .strip { opacity: 0; transition-duration: .25s; }
 .has-strip .page__main { padding-bottom: calc(var(--strip-h) + 14vh); }
 .has-chalk .chalk-text mjx-container { color: rgb(var(--ink) / 0.96); } /* maths in a chalk title: the chalk texture can't reach SVG */

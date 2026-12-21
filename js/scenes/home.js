@@ -1,22 +1,17 @@
 /* =============================================================================
    Home — "the watcher"                                           (section 1)
    -----------------------------------------------------------------------------
-   Intro (plays once per visit, ~10 s; any scroll skips straight to the chase):
-     0.2  Lyapunov-stability and predictability equations write themselves on
-          the left while a vortex unfurls on the right: four bright chalk arms
-          strung with glowing knots, four faint ones, a disc of orbiting dust
-          and a hot core, turning slowly on a tilted disc
-     2.4  the equations break into chalk dust that is sucked down its arms;
-          it spins faster and faster, its arms smear and wind tighter…
-     3.5  …it turns to face you and collapses into its core: a flash, rays,
-          two shock rings
-     4.2  …and there is an eye, watching through out-of-focus blades of grass.
-          It opens, the pupil tightens, the gaze slides right, it blinks, narrows
-     6.2  the camera pulls back through the grass: the eye belongs to a tiger
+   Intro (plays once per visit, ~3 s; any scroll skips straight to the chase):
+     0.1  an eye, watching through out-of-focus blades of grass, opens; the
+          pupil tightens, the gaze slides right, it blinks
+     1.05 the camera pulls back through the grass: the eye belongs to a tiger
           crouched in the grass; a chital stag grazes on the right
-     7.7  the stag lifts its head, the tiger launches (WildQuant is written in
-          chalk as it leaps), the stag bolts
-    10.0  the chase runs along the bottom, for as long as you stay
+     1.3  WildQuant is written in chalk (done by 2.5)
+     2.15 the stag lifts its head, the tiger launches, the stag bolts
+     3.2  the chase runs along the bottom, for as long as you stay
+   The longer opening (equations, a chalk vortex collapsing into the eye) is
+   still in drawIntro, switched off by VORTEX_OPENING = false; to bring it
+   back, set it to true and use the old timeline (git history, before Dec 2026).
    Always: an owl glides across the top now and then; equations drift.
    The intro and the animals are drawn above the calm zone (never faded by
    text); the animals are sized so they stay below the title on any screen.
@@ -27,8 +22,11 @@
   const { L, C, CH, PTS } = G.WQ;
   const { lerp, clamp, smooth, Ease, TAU, M2, Rig, drawOutline, blendPose, mulberry32, fract, makeNoise, rigBBox } = L;
   const INK = "246,244,236", BG = CH.BOARD;
-  const T = { spiral: 0.15, dust: 2.4, collapse: 3.45, eye: 4.15, open: 4.35, blink: 5.6, zoom0: 6.15, zoom1: 7.45,
-              alert: 7.65, pounce: 8.0, bolt: 8.2, land: 8.95, about: 9.55, chase: 9.95 };
+  // the timeline (s). spiral/dust/collapse belong to the switched-off vortex opening (they only need to lie before
+  // the eye); write0–write1: the title is written; eyeK: how fast the eye opens, looks and narrows (1 = slow)
+  const VORTEX_OPENING = false;
+  const T = { spiral: -4, dust: -1.75, collapse: -0.7, eye: 0.1, open: 0.25, blink: 0.9, zoom0: 1.05, zoom1: 1.95,
+              alert: 1.95, pounce: 2.15, bolt: 2.3, land: 3.0, about: 2.9, chase: 3.2, write0: 1.3, write1: 2.5, eyeK: 0.5 };
   const OWL = { first: 4.0, every: 27, pass: 10 };        // seconds after the chase starts
   // the intro equations: [id, start, duration] (written in this order)
   const EQS = [["w_lyapunov", 0.15, 0.45], ["lyapunov", 0.4, 0.75], ["stable", 0.85, 0.55], ["w_predict", 1.05, 0.4], ["lyap_exp", 1.25, 0.65], ["pred_time", 1.6, 0.6]];
@@ -127,7 +125,7 @@
       ctx.drawImage(glowCv, -r, -r, 2 * r, 2 * r); ctx.restore();
     }
     function eyeState(t) {
-      const te = t - T.open;
+      const te = (t - T.open) / T.eyeK;
       const blink = 1 - 0.94 * Math.exp(-(((t - T.blink) / 0.08) ** 2));
       const o = smooth(0, 0.8, te) * (1 - 0.38 * smooth(1.45, 1.75, te)) * blink;
       return { o, pupil: 0.56 - 0.22 * smooth(0.3, 1.0, te), lx: 0.36 * smooth(0.9, 1.4, te) };
@@ -242,7 +240,7 @@
     /* ---------------------------------------------------------- intro / title events */
     function skipIntro() { if (tl < T.chase) { off += T.chase + 0.3 - tl; tl = T.chase + 0.3; } }
     function events() {
-      const rv = smooth(T.pounce - 0.05, T.pounce + 1.45, tl);
+      const rv = smooth(T.write0, T.write1, tl);
       if (Math.abs(rv - lastReveal) > 0.001 || (rv >= 1 && lastReveal < 1)) { lastReveal = rv; env.emit("reveal", rv); }
       if (!aboutSent && tl >= T.about) { aboutSent = true; env.emit("about"); }
       if (!stored && tl >= T.chase) { stored = true; try { G.sessionStorage.setItem("wq-intro", "1"); } catch (e) { /* ignore */ } }
@@ -414,6 +412,10 @@
     function drawIntro(ctx, a, t) {
       if (t > T.zoom1 + 0.1) return;
       setVortex(t);
+      if (VORTEX_OPENING) drawVortexOpening(ctx, a, t);
+      drawWatcher(ctx, a, t);
+    }
+    function drawVortexOpening(ctx, a, t) {
       const sc = vScale(t), rot = spin, lw = Math.max(1, S * 0.85), wr = spinRate(t);
       // 1 · equations, written in chalk (they leave as dust)
       const eqA = 1 - smooth(T.dust, T.dust + 0.55, t);
@@ -500,6 +502,8 @@
       }
       const ag = smooth(T.eye - 0.05, T.eye + 0.05, t) * (1 - smooth(T.eye + 0.05, T.eye + 0.9, t));
       if (ag > 0.01) glowAt(ctx, CX, CY, RE * 2.2, a * ag * 0.22);
+    }
+    function drawWatcher(ctx, a, t) {
       // 5 · the watcher's eye behind the grass; the pull-back shrinks it into the tiger's head
       const eyeIn = smooth(T.eye - 0.05, T.eye + 0.5, t);
       if (eyeIn > 0.01) {
